@@ -1,0 +1,6 @@
+{
+  "_comment": "UOS 凭据模板。使用方法：复制本文件并重命名为 uos.config.json，填入你自己的凭据。uos.config.json 含密钥，已被 .gitignore 排除，绝不能提交到公开仓库或发给他人。App Service Secret 只给本地 CLI（uas.exe）上传用，绝不进前端代码。",
+  "bucket": "在这里填入你的 bucketId",
+  "appId": "在这里填入你的 appId",
+  "appServiceSecret": "在这里填入你的 App Service Secret"
+}

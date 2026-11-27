@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>照片后台 · 圣诞树</title>
+<link rel="stylesheet" href="./fonts/zcool.css">
+<link rel="stylesheet" href="./css/admin.css">
+</head>
+<body>
+
+<header class="top">
+  <h1 class="top__title">
+    照片后台
+    <small>UOS PHOTO MANAGER</small>
+  </h1>
+  <span class="chip" id="uos" title="UOS 通道"><i></i><span id="uos-text">UOS</span></span>
+  <span class="path" id="bucket">—</span>
+  <div class="top__spacer"></div>
+  <span class="bar__count" id="status"></span>
+  <button class="btn" id="btn-reload" type="button">重新载入</button>
+  <button class="btn btn--primary" id="btn-save" type="button" disabled>保存到 UOS</button>
+</header>
+
+<main id="panel">
+  <div class="bar">
+    <span class="bar__count" id="count"></span>
+    <span class="bar__count" id="size"></span>
+    <span class="bar__count" id="orphan"></span>
+    <div class="bar__spacer"></div>
+    <span class="bar__count" id="remote"></span>
+  </div>
+
+  <div class="drop" id="drop" role="button" tabindex="0" aria-label="拖拽或点击添加照片">
+    <svg class="drop__icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+      <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6"
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15" fill="none"
+            stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+    <p class="drop__title">把照片拖到这里</p>
+    <p class="drop__sub">松手就加进来 · 也可以点这里挑文件 · JPG / PNG / WebP，压缩后 ≤2MB</p>
+  </div>
+
+  <div class="list" id="list"></div>
+  <p class="empty" id="loading">正在读取 UOS 上的照片…</p>
+  <p class="empty" id="failed" hidden></p>
+
+  <section class="dm" id="dm-section" hidden>
+    <div class="dm__head">
+      <h2 class="dm__title">弹幕管理</h2>
+      <span class="bar__count" id="dm-count"></span>
+      <div class="bar__spacer"></div>
+      <button class="btn" id="btn-dm-reload" type="button">重新载入</button>
+      <button class="btn btn--primary" id="btn-dm-save" type="button" disabled>保存弹幕到 UOS</button>
+    </div>
+    <div class="dm__add">
+      <input type="text" id="dm-text" placeholder="弹幕内容（必填，40 字以内）" maxlength="40">
+      <input type="text" id="dm-name" placeholder="署名（可选）" maxlength="16">
+      <button class="btn" id="btn-dm-add" type="button">＋ 添加弹幕</button>
+    </div>
+    <div class="dm__list" id="dm-list"></div>
+    <p class="empty dm__empty" id="dm-empty" hidden></p>
+  </section>
+</main>
+
+<section class="pub" id="pub" hidden aria-live="polite">
+  <div class="pub__head">
+    <span class="pub__title" id="pub-title">保存到 UOS</span>
+    <span class="pub__meta" id="pub-meta"></span>
+    <div class="bar__spacer"></div>
+    <button class="btn btn--ghost" id="pub-close" type="button">收起</button>
+  </div>
+  <pre class="pub__log" id="pub-log"></pre>
+</section>
+
+<footer class="foot">
+  <span class="foot__note">
+    这个后台只改 UOS 上的内容：图片与 <code>photos.json</code> 都在桶里，不碰本地文件夹。
+    保存时先传图、再写清单、最后删掉线上多余的照片。
+  </span>
+  <div class="bar__spacer"></div>
+  <a class="btn btn--ghost" href="./index.html">回到网站</a>
+</footer>
+
+<input type="file" id="file-input" accept="image/*" multiple hidden>
+<div class="dragmask" aria-hidden="true">
+  <span>松手，就加进照片墙</span>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="./js/admin.js"></script>
+</body>
+</html>

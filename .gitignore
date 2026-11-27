@@ -1,0 +1,12 @@
+# 依赖与本地缓存
+node_modules/
+.DS_Store
+Thumbs.db
+
+# 生成用的原始大图（体积大，不参与发布）
+photos/raw/
+
+# 含密钥的文件，请勿提交到公开仓库
+tools/uos.config.json
+.env
+.env.local

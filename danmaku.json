@@ -1,0 +1,5 @@
+{
+  "updated": "2026-11-27",
+  "note": "弹幕清单：每条 { id, text, name, ts }。前端先读 CDN，读不到用这份本地兜底；发送由本机 /api/danmaku 写回 UOS。",
+  "items": []
+}

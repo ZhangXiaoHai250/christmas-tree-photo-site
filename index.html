@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#04070e">
+<meta name="description" content="一棵由粒子点亮的圣诞树。上传你的照片，让它绕着树旋转，点击卡片翻开属于你的祝福。">
+<title>Merry Christmas · 我们的圣诞树</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 6l12 27 30 3-22 20 6 29-26-15-26 15 6-29L8 36l30-3z' fill='%23f6c96b'/%3E%3C/svg%3E">
+<link rel="preload" href="./fonts/zcool-kuaile-5-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<!-- 站酷快乐体（OFL 开源字体），按 unicode-range 分片，浏览器只取用到的那些 -->
+<link rel="stylesheet" href="./fonts/zcool.css">
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+
+<!-- 直接双击 index.html 时，浏览器会以 file:// 打开并拦掉 ES Module，
+     页面就会一直停在"正在点亮圣诞树"。这里给一句人话提示。 -->
+<script>
+  if (location.protocol === 'file:') {
+    document.addEventListener('DOMContentLoaded', function () {
+      var loader = document.getElementById('loader');
+      if (loader) loader.style.display = 'none';
+      var box = document.createElement('div');
+      box.setAttribute('style', [
+        'position:fixed', 'inset:0', 'z-index:9999', 'display:flex',
+        'align-items:center', 'justify-content:center', 'padding:24px',
+        'background:radial-gradient(circle at 50% 40%, #12202e 0%, #05080e 70%)',
+        'color:#fff7e6', 'font-family:system-ui, -apple-system, "Microsoft YaHei", sans-serif',
+        'text-align:center', 'line-height:1.9'
+      ].join(';'));
+      box.innerHTML =
+        '<div style="max-width:520px">' +
+          '<p style="font-size:20px;margin:0 0 14px;font-weight:600">这个页面需要先启动本地服务器</p>' +
+          '<p style="margin:0 0 18px;color:#ffb9c9;font-size:14px">' +
+            '直接双击 index.html 打开时，浏览器出于安全策略不允许加载 ES Module，' +
+            '所以画面不会出来——这不是网站坏了。' +
+          '</p>' +
+          '<p style="margin:0 0 8px;font-size:15px">正确做法：回到文件夹，双击 <b>start.bat</b></p>' +
+          '<p style="margin:0;color:#9aa8b8;font-size:13px">' +
+            '它会自动起服务器并打开浏览器。窗口别关，关掉网站就打不开了。' +
+          '</p>' +
+        '</div>';
+      document.body.appendChild(box);
+    });
+  }
+</script>
+
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="danmaku-layer" id="danmaku-layer" aria-hidden="true"></div>
+
+<header class="hero" id="hero">
+  <p class="hero__kicker">2026 · 一起过个暖暖的圣诞</p>
+  <h1 class="hero__title">Merry Christmas</h1>
+  <p class="hero__sub">愿所有微光，都落回你身边</p>
+</header>
+
+<div class="hud" id="hud">
+  <div class="hud__row">
+    <button class="btn btn--ghost" id="btn-grid" type="button">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+      <span>全部照片</span>
+      <span class="btn__badge" id="grid-badge">0</span>
+    </button>
+    <button class="btn btn--primary" id="btn-upload" type="button">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+      </svg>
+      <span>上传照片</span>
+    </button>
+    <span class="hud__break" aria-hidden="true"></span>
+    <button class="btn btn--ghost btn--danmaku" id="btn-danmaku" type="button" aria-label="发一条弹幕" title="发一条弹幕">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M4.5 4.8h15A1.7 1.7 0 0121.2 6.5v8.2a1.7 1.7 0 01-1.7 1.7H10.2l-4.5 3.1v-3.1H4.5a1.7 1.7 0 01-1.7-1.7V6.5a1.7 1.7 0 011.7-1.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M7.6 9.4h8.8M7.6 12.4h5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <span class="btn__label">发弹幕</span>
+    </button>
+    <button class="icon-btn btn-music" id="btn-music" type="button" aria-pressed="true" aria-label="关闭背景音乐" title="背景音乐">
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+        <path d="M9.5 17.5V6.2l8-1.5v11.1" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="6.9" cy="18" rx="2.6" ry="2.35" fill="none" stroke="currentColor" stroke-width="1.55"/>
+        <ellipse cx="14.9" cy="15.8" rx="2.6" ry="2.35" fill="none" stroke="currentColor" stroke-width="1.55"/>
+        <path class="music-slash" d="M4.6 3.8l14.8 16.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+  <p class="hint">拖动旋转 · 点击卡片翻开 · 点空白处放烟花</p>
+</div>
+
+<!-- 只有「这台电脑在跑本站服务」时才出现，线上站点、别人的电脑上都看不到这个入口。
+     两个条件同时成立才显示：
+       1. 地址是回环地址（127.0.0.1 / localhost / [::1]）
+       2. 本机 /api/status 真的应答且 ok —— 说明这台机器上既有页面、也有写桶用的密钥
+     只判断 hostname 不够：别人把文件夹拷走用 file:// 或本地服务打开，hostname 同样是回环地址。 -->
+<a class="admin-entry" id="admin-entry" href="./admin.html" rel="nofollow" hidden>照片后台</a>
+<script>
+  (function () {
+    var entry = document.getElementById('admin-entry');
+    if (!entry) return;
+    if (!/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)) return;
+    fetch('/api/status', { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (info) {
+        if (info && info.ok) entry.hidden = false;
+      })
+      .catch(function () {
+        /* 没连上本机服务：不显示入口 */
+      });
+  })();
+</script>
+
+<div class="loader" id="loader">
+  <div class="loader__star" aria-hidden="true"></div>
+  <p class="loader__text">正在点亮圣诞树</p>
+  <div class="loader__bar"><i></i></div>
+</div>
+
+<!-- ========== 上传弹窗 ========== -->
+<div class="modal" id="upload-modal" hidden>
+  <div class="modal__backdrop" data-close></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="upload-title">
+    <button class="icon-btn modal__x" type="button" data-close aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <p class="modal__kicker">ADD A MEMORY</p>
+    <h2 class="modal__title" id="upload-title">挂一张照片到树上</h2>
+    <p class="modal__desc">照片会压缩后发进相册，所有人都能在这棵树上看到。</p>
+    <p class="modal__quota" id="upload-quota"></p>
+
+    <label class="drop" id="drop">
+      <input type="file" id="file-input" accept="image/*" multiple hidden>
+      <span class="drop__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26">
+          <path d="M4 16.5V18a2 2 0 002 2h12a2 2 0 002-2v-1.5M12 3v12M7.5 7.5L12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="drop__title">点击选择照片</span>
+      <span class="drop__hint">或拖拽图片到这里 · JPG / PNG / WebP · 压缩后 ≤ 2MB</span>
+    </label>
+
+    <div class="thumbs" id="thumbs" hidden></div>
+
+    <div class="field">
+      <label for="sign-input">署名（可选）</label>
+      <input id="sign-input" type="text" maxlength="16" placeholder="例如：小满" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="text-input">想说的话（可选）</label>
+      <input id="text-input" type="text" maxlength="40" placeholder="例如：愿今年也平安喜乐">
+    </div>
+
+    <button class="btn btn--primary btn--block" id="btn-confirm" type="button" disabled>
+      <span id="confirm-label">加入圣诞树</span>
+    </button>
+    <p class="modal__foot" id="upload-note"></p>
+  </div>
+</div>
+
+<!-- ========== 弹幕发送弹窗 ========== -->
+<div class="modal" id="danmaku-modal" hidden>
+  <div class="modal__backdrop" data-close></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="danmaku-title">
+    <button class="icon-btn modal__x" type="button" data-close aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <p class="modal__kicker">SEND A WISH</p>
+    <h2 class="modal__title" id="danmaku-title">发一条弹幕</h2>
+    <p class="modal__desc" id="danmaku-desc">弹幕会飘在屏幕顶部；发出去之后，所有人都能在这棵树上看到。</p>
+
+    <div class="field">
+      <label for="danmaku-text">想说的话 <span class="field__count" id="danmaku-count">0/40</span></label>
+      <input id="danmaku-text" type="text" maxlength="40" placeholder="例如：圣诞快乐，今年也要开开心心" autocomplete="off">
+    </div>
+
+    <div class="danmaku-quick" id="danmaku-quick">
+      <button type="button" data-wish="圣诞快乐，愿你今年也被温柔以待">圣诞快乐</button>
+      <button type="button" data-wish="新的一年，平安喜乐，万事胜意">平安喜乐</button>
+      <button type="button" data-wish="暴富暴富暴富，重要的事情说三遍">暴富暴富</button>
+      <button type="button" data-wish="愿所有美好的事情都如期而至">愿望成真</button>
+    </div>
+
+    <div class="field">
+      <label for="danmaku-name">署名（可选）</label>
+      <input id="danmaku-name" type="text" maxlength="16" placeholder="例如：小满" autocomplete="off">
+    </div>
+
+    <button class="btn btn--primary btn--block" id="btn-danmaku-send" type="button">
+      <span id="danmaku-send-label">让弹幕飞起来</span>
+    </button>
+    <p class="modal__foot" id="danmaku-note"></p>
+  </div>
+</div>
+
+<!-- ========== 卡片展开查看器 ========== -->
+<div class="viewer" id="viewer" hidden>
+  <div class="viewer__backdrop" data-close></div>
+  <button class="icon-btn viewer__close" type="button" data-close aria-label="关闭">
+    <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+  </button>
+  <button class="viewer__nav viewer__nav--prev" type="button" id="nav-prev" aria-label="上一张">
+    <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button class="viewer__nav viewer__nav--next" type="button" id="nav-next" aria-label="下一张">
+    <svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+
+  <figure class="polaroid" id="polaroid">
+    <div class="polaroid__frame">
+      <img id="viewer-img" alt="">
+    </div>
+    <figcaption class="polaroid__cap">
+      <span class="polaroid__sign" id="viewer-sign"></span>
+      <span class="polaroid__text" id="viewer-text"></span>
+    </figcaption>
+  </figure>
+
+  <button class="text-btn" id="btn-delete" type="button" hidden>从这棵树移除</button>
+  <p class="viewer__count" id="viewer-count"></p>
+</div>
+
+<!-- ========== 照片墙：按顺序平铺 ========== -->
+<div class="grid-view" id="grid-view" hidden>
+  <div class="grid-view__bar">
+    <div>
+      <p class="modal__kicker">ALL MEMORIES</p>
+      <h2 class="grid-view__title">照片墙 <span id="grid-count"></span></h2>
+    </div>
+    <button class="icon-btn" type="button" data-close aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="grid-view__scroll" id="grid-scroll">
+    <div class="grid" id="grid"></div>
+    <p class="grid-view__foot">按挂上树的顺序排列 · 点击任意一张可展开</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "updated": "",
+  "note": "照片清单模板。两种方式维护：1) 打开 admin.html 后台，可视化排序 / 改文案 / 加删图并保存；2) 手动把图片放进 photos/ 目录，然后按下面格式编辑本文件的 photos 数组。发布到 UOS CDN 时用 tools/publish.bat（或后台的发布按钮），photos/ 与本文件会一起同步。",
+  "photos": []
+}
