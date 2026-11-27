@@ -1,0 +1,5 @@
+{
+  "_comment": "Supabase 管理凭据（本机专用，已在 .gitignore 里排除）。url 是公开的项目地址；serviceKey 填 service_role key（Supabase 控制台 → Settings → API Keys → service_role）。它能绕过所有 RLS 规则，只能放在这台电脑上，绝不进前端、绝不提交 git、绝不发给别人。",
+  "url": "在这里填入你的 Supabase 项目 URL",
+  "serviceKey": "在这里填入你的 service_role key"
+}

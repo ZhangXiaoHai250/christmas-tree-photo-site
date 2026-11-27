@@ -8,5 +8,6 @@ photos/raw/
 
 # 含密钥的文件，请勿提交到公开仓库
 tools/uos.config.json
+tools/supabase.config.json
 .env
 .env.local

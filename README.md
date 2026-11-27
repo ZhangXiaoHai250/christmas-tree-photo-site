@@ -40,10 +40,12 @@ js/main.js          装配与交互
 SUPABASE_SETUP.md   朋友共享的建表 / Storage / RLS 配置说明
 danmaku.json        弹幕清单的本地兜底（云端读不到时用它）
 photos/             本地不留照片副本（只有 raw/ 里那些没上线的原始大图）
-tools/serve.mjs     零依赖静态服务器 + /api 本机接口（status / state / append / danmaku / save）
+tools/serve.mjs     零依赖静态服务器 + /api 本机接口（status / state / append / danmaku / save / visitor-*）
 tools/publish.mjs   相册与弹幕实现：读桶里清单 / 写整张相册 / 追加弹幕（后台与 CLI 共用）
+tools/supabase-admin.mjs  访客内容管理：本机用 service_role key 改 / 删 Supabase 上的访客照片与弹幕
 tools/publish.bat   命令行发布入口（需要你自己在本地放 photos/ 与 photos.json）
 tools/uos.config.json  UOS 凭据（含密钥，已在 .gitignore 排除）
+tools/supabase.config.json  Supabase 管理凭据（含 service_role key，已在 .gitignore 排除）
 tools/uas.exe       UOS CDN 官方 CLI
 vendor/three.module.js
 ```
@@ -231,7 +233,9 @@ admin.html ──POST /api/save──▶ 本机 Node（tools/serve.mjs + tools/p
                   前台 index.html  fetch photos.json → 渲染卡片环
 ```
 
-接口只有五个，全在 `/api/` 下，且只对本机开放（回环地址 + Host 是本机本端口 + 没有转发头）：
+接口除了五个 `/api/`（本机写 UOS），还有一组 `/api/visitor/*`（本机管理 Supabase 上的访客内容，
+用 `tools/supabase.config.json` 里的 service_role key，见 `tools/supabase-admin.mjs`），全部只对本机开放
+（回环地址 + Host 是本机本端口 + 没有转发头）：
 
 | 接口 | 作用 |
 | --- | --- |

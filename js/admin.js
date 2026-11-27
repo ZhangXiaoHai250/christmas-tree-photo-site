@@ -25,6 +25,14 @@ const state = {
   busy: false,
   remote: { count: 0, bytes: 0, orphans: [], syncedAt: '' },
   dm: { items: [], note: '', loaded: false, dirty: false, busy: false },
+  visitor: {
+    loaded: false,
+    busy: false,
+    tab: 'photos', // 'photos' | 'dm'
+    photos: [],
+    danmaku: [],
+    configured: false,
+  },
 };
 
 const uos = { ready: false, busy: false };
@@ -62,6 +70,17 @@ const el = {
   btnDmAdd: $('btn-dm-add'),
   btnDmSave: $('btn-dm-save'),
   btnDmReload: $('btn-dm-reload'),
+  /* 访客内容管理 */
+  visitorSection: $('visitor-section'),
+  visitorCount: $('visitor-count'),
+  visitorChip: $('visitor-chip'),
+  visitorChipText: $('visitor-chip-text'),
+  visitorHint: $('visitor-hint'),
+  visitorList: $('visitor-list'),
+  visitorEmpty: $('visitor-empty'),
+  tabVisitorPhotos: $('tab-visitor-photos'),
+  tabVisitorDm: $('tab-visitor-dm'),
+  btnVisitorReload: $('btn-visitor-reload'),
 };
 
 /* ---------------- 小工具 ---------------- */
@@ -140,6 +159,7 @@ async function probeUos() {
 
     const s = await res.json();
     uos.ready = Boolean(s.uas && s.config);
+    state.visitor.configured = Boolean(s.supabaseAdmin?.configured);
     if (uos.ready) {
       setChip('UOS 就绪', 'on', `bucket ${s.bucket}\n凭据：${s.configPath}`);
       el.bucket.textContent = s.bucket ? s.bucket.slice(0, 8) + '…' : '—';
@@ -764,6 +784,253 @@ async function saveDanmaku() {
   }
 }
 
+/* ---------------- 访客内容管理（Supabase，改删立即生效） ---------------- */
+
+function fmtTime(iso) {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  } catch {
+    return '';
+  }
+}
+
+function visitorUrl(path) {
+  const base = (CONFIG.supabase?.url || '').replace(/\/+$/, '');
+  if (!base || !path) return '';
+  const seg = String(path).split('/').map(encodeURIComponent).join('/');
+  return `${base}/storage/v1/object/public/${CONFIG.supabase.bucket}/${seg}`;
+}
+
+function setVisitorChip() {
+  el.visitorChip.className = 'chip' + (state.visitor.configured ? ' is-on' : ' is-warn');
+  el.visitorChipText.textContent = state.visitor.configured ? 'Supabase 就绪' : '未配置密钥';
+  el.visitorChip.title = state.visitor.configured
+    ? '用本机保存的 service_role key 管理，密钥不出这台电脑'
+    : `打开 tools/supabase.config.json，把 service_role key 填进 serviceKey 字段后重启服务`;
+}
+
+async function loadVisitor() {
+  el.visitorSection.hidden = false;
+  el.visitorEmpty.hidden = false;
+  el.visitorEmpty.textContent = '正在读取云端访客内容…';
+  el.visitorList.innerHTML = '';
+  setVisitorChip();
+
+  try {
+    const [pRes, dRes] = await Promise.all([
+      fetch('/api/visitor/photos', { cache: 'no-store' }),
+      fetch('/api/visitor/danmaku', { cache: 'no-store' }),
+    ]);
+    const p = await pRes.json().catch(() => ({}));
+    const d = await dRes.json().catch(() => ({}));
+    if (!pRes.ok || !p.ok) throw new Error(p.error || `照片接口返回 ${pRes.status}`);
+    if (!dRes.ok || !d.ok) throw new Error(d.error || `弹幕接口返回 ${dRes.status}`);
+
+    state.visitor.photos = (p.items || []).map((it) => ({ ...it, url: visitorUrl(it.path) }));
+    state.visitor.danmaku = d.items || [];
+    state.visitor.loaded = true;
+    renderVisitor();
+  } catch (err) {
+    state.visitor.loaded = false;
+    el.visitorEmpty.textContent = '访客内容读取失败：' + (err?.message || err);
+  }
+}
+
+function renderVisitor() {
+  const photos = state.visitor.photos.length;
+  const dm = state.visitor.danmaku.length;
+  el.visitorCount.textContent = state.visitor.loaded
+    ? `照片 ${photos} 张 · 弹幕 ${dm} 条`
+    : '';
+  el.visitorList.innerHTML = '';
+  el.tabVisitorPhotos.classList.toggle('is-active', state.visitor.tab === 'photos');
+  el.tabVisitorDm.classList.toggle('is-active', state.visitor.tab === 'dm');
+
+  if (!state.visitor.loaded) {
+    el.visitorEmpty.hidden = false;
+    return;
+  }
+
+  if (state.visitor.tab === 'photos') {
+    if (!photos) {
+      el.visitorEmpty.hidden = false;
+      el.visitorEmpty.textContent = '云端还没有访客照片。朋友从网站上传后会出现在这里。';
+      return;
+    }
+    el.visitorEmpty.hidden = true;
+    const frag = document.createDocumentFragment();
+    state.visitor.photos.forEach((item) => {
+      const card = document.createElement('div');
+      card.className = 'dm__row visitor__row';
+
+      const thumb = document.createElement('img');
+      thumb.className = 'visitor__thumb';
+      thumb.loading = 'lazy';
+      thumb.alt = '';
+      thumb.src = item.url || '';
+
+      const body = document.createElement('div');
+      body.className = 'dm__body';
+
+      const meta = document.createElement('div');
+      meta.className = 'dm__meta';
+      meta.textContent = `${fmtTime(item.created_at)} · ${(item.size / 1024).toFixed(0)} KB · ${item.path}`;
+      body.appendChild(meta);
+
+      const inputs = document.createElement('div');
+      inputs.className = 'dm__inputs';
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.placeholder = '署名（可选）';
+      nameInput.maxLength = 16;
+      nameInput.value = item.name || '';
+
+      const textInput = document.createElement('input');
+      textInput.type = 'text';
+      textInput.placeholder = '想说的话（可选）';
+      textInput.maxLength = 40;
+      textInput.value = item.text || '';
+
+      inputs.append(nameInput, textInput);
+      body.appendChild(inputs);
+      card.append(thumb, body);
+
+      const actions = document.createElement('div');
+      actions.className = 'card__actions';
+
+      const save = mkBtn('存', '保存修改（立即生效）', async () => {
+        save.disabled = true;
+        try {
+          const res = await fetch('/api/visitor/photos/update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: item.id, name: nameInput.value, text: textInput.value }),
+          });
+          const s = await res.json().catch(() => ({}));
+          if (!res.ok || !s.ok) throw new Error(s.error || `接口返回 ${res.status}`);
+          item.name = nameInput.value.trim();
+          item.text = textInput.value.trim();
+          toast('已保存修改');
+        } catch (err) {
+          toast('保存失败：' + (err?.message || err), true);
+        } finally {
+          save.disabled = false;
+        }
+      });
+      const del = mkBtn('✕', '删除这张照片（含云端文件，不可恢复）', () => {
+        if (!confirm('确定删除这张访客照片？云端文件与记录会一起删除，不可恢复。')) return;
+        void visitorDelete('/api/visitor/photos/delete', item.id, () => {
+          state.visitor.photos = state.visitor.photos.filter((x) => x.id !== item.id);
+          renderVisitor();
+        });
+      });
+      del.classList.add('btn--danger');
+      actions.append(save, del);
+      card.appendChild(actions);
+
+      frag.appendChild(card);
+    });
+    el.visitorList.appendChild(frag);
+    return;
+  }
+
+  /* 访客弹幕 */
+  if (!dm) {
+    el.visitorEmpty.hidden = false;
+    el.visitorEmpty.textContent = '云端还没有访客弹幕。朋友从网站发送后会出现在这里。';
+    return;
+  }
+  el.visitorEmpty.hidden = true;
+  const frag = document.createDocumentFragment();
+  state.visitor.danmaku.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'dm__row';
+
+    const body = document.createElement('div');
+    body.className = 'dm__body';
+
+    const meta = document.createElement('div');
+    meta.className = 'dm__meta';
+    meta.textContent = fmtTime(item.created_at);
+    body.appendChild(meta);
+
+    const inputs = document.createElement('div');
+    inputs.className = 'dm__inputs';
+
+    const textInput = document.createElement('input');
+    textInput.type = 'text';
+    textInput.placeholder = '弹幕内容';
+    textInput.maxLength = 40;
+    textInput.value = item.text || '';
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.placeholder = '署名（可选）';
+    nameInput.maxLength = 16;
+    nameInput.value = item.name || '';
+
+    inputs.append(textInput, nameInput);
+    body.appendChild(inputs);
+    row.appendChild(body);
+
+    const actions = document.createElement('div');
+    actions.className = 'card__actions';
+
+    const save = mkBtn('存', '保存修改（立即生效）', async () => {
+      save.disabled = true;
+      try {
+        const res = await fetch('/api/visitor/danmaku/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: item.id, text: textInput.value, name: nameInput.value }),
+        });
+        const s = await res.json().catch(() => ({}));
+        if (!res.ok || !s.ok) throw new Error(s.error || `接口返回 ${res.status}`);
+        item.text = textInput.value.trim();
+        item.name = nameInput.value.trim();
+        toast('已保存修改');
+      } catch (err) {
+        toast('保存失败：' + (err?.message || err), true);
+      } finally {
+        save.disabled = false;
+      }
+    });
+    const del = mkBtn('✕', '删除这条弹幕', () => {
+      if (!confirm('确定删除这条访客弹幕？')) return;
+      void visitorDelete('/api/visitor/danmaku/delete', item.id, () => {
+        state.visitor.danmaku = state.visitor.danmaku.filter((x) => x.id !== item.id);
+        renderVisitor();
+      });
+    });
+    del.classList.add('btn--danger');
+    actions.append(save, del);
+    row.appendChild(actions);
+
+    frag.appendChild(row);
+  });
+  el.visitorList.appendChild(frag);
+}
+
+async function visitorDelete(api, id, onSuccess) {
+  try {
+    const res = await fetch(api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    const s = await res.json().catch(() => ({}));
+    if (!res.ok || !s.ok) throw new Error(s.error || `接口返回 ${res.status}`);
+    toast('已删除');
+    onSuccess?.();
+  } catch (err) {
+    toast('删除失败：' + (err?.message || err), true);
+  }
+}
+
 /* ---------------- 事件绑定 ---------------- */
 
 el.btnSave.addEventListener('click', save);
@@ -809,6 +1076,20 @@ el.btnDmReload.addEventListener('click', async () => {
     }
   })
 );
+
+/* 访客内容管理 */
+el.tabVisitorPhotos.addEventListener('click', () => {
+  state.visitor.tab = 'photos';
+  renderVisitor();
+});
+el.tabVisitorDm.addEventListener('click', () => {
+  state.visitor.tab = 'dm';
+  renderVisitor();
+});
+el.btnVisitorReload.addEventListener('click', async () => {
+  await loadVisitor();
+  toast('已重新载入云端访客内容');
+});
 
 /* ---------------- 拖拽添加 ---------------- */
 
@@ -892,5 +1173,6 @@ function blockRemote() {
   if (ok) {
     await load();
     await loadDanmaku();
+    await loadVisitor();
   }
 })();

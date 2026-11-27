@@ -16,6 +16,15 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { albumState, saveAlbum, appendPhotos, appendDanmaku, readDanmaku, replaceDanmaku, envStatus } from './publish.mjs';
+import {
+  adminStatus,
+  listVisitorPhotos,
+  updateVisitorPhoto,
+  deleteVisitorPhoto,
+  listVisitorDanmaku,
+  updateVisitorDanmaku,
+  deleteVisitorDanmaku,
+} from './supabase-admin.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -46,7 +55,7 @@ const MIME = {
 /* ---------------- 本机接口的守卫 ---------------- */
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
-const API_VERSION = 6;
+const API_VERSION = 7;
 let listeningPort = startPort;
 let saving = false;
 
@@ -141,6 +150,26 @@ function readBody(req, limit = 1024 * 1024) {
   });
 }
 
+/**
+ * 「读 JSON → 调处理函数 → 统一回 JSON / 错误」的小封装，给访客内容管理接口用。
+ */
+async function withJsonBody(req, res, origin, fn) {
+  if (!(req.headers['content-type'] || '').includes('application/json')) {
+    return json(res, 415, { error: '需要 application/json' }, origin);
+  }
+  let payload;
+  try {
+    payload = JSON.parse(await readBody(req, 64 * 1024));
+  } catch (err) {
+    return json(res, 413, { ok: false, error: '请求体过大或不是合法 JSON：' + err.message }, origin);
+  }
+  try {
+    return json(res, 200, await fn(payload), origin);
+  } catch (err) {
+    return json(res, Number(err?.status) || 502, { ok: false, error: err?.message || String(err) }, origin);
+  }
+}
+
 /* ---------------- 接口 ---------------- */
 
 async function handleApi(req, res, pathname) {
@@ -169,7 +198,7 @@ async function handleApi(req, res, pathname) {
 
   /* 环境自检：uas 在不在、配置有没有。v 用来让页面识别「服务是不是旧版」 */
   if (pathname === '/api/status') {
-    return json(res, 200, { ok: true, v: API_VERSION, ...envStatus() }, origin);
+    return json(res, 200, { ok: true, v: API_VERSION, ...envStatus(), supabaseAdmin: adminStatus() }, origin);
   }
 
   /* 线上现状：清单 + 桶里的文件（后台唯一的数据源） */
@@ -296,6 +325,40 @@ async function handleApi(req, res, pathname) {
     } finally {
       danmakuSaving = false;
     }
+  }
+
+  /* 后台「访客内容管理」：读 Supabase 上的访客照片（service_role，绕过 RLS） */
+  if (pathname === '/api/visitor/photos' && req.method === 'GET') {
+    try {
+      return json(res, 200, await listVisitorPhotos(), origin);
+    } catch (err) {
+      return json(res, Number(err?.status) || 502, { ok: false, error: err?.message || String(err) }, origin);
+    }
+  }
+
+  if (pathname === '/api/visitor/photos/update' && req.method === 'POST') {
+    return await withJsonBody(req, res, origin, (payload) => updateVisitorPhoto(payload || {}));
+  }
+
+  if (pathname === '/api/visitor/photos/delete' && req.method === 'POST') {
+    return await withJsonBody(req, res, origin, (payload) => deleteVisitorPhoto(payload || {}));
+  }
+
+  /* 后台「访客内容管理」：读 Supabase 上的访客弹幕 */
+  if (pathname === '/api/visitor/danmaku' && req.method === 'GET') {
+    try {
+      return json(res, 200, await listVisitorDanmaku(), origin);
+    } catch (err) {
+      return json(res, Number(err?.status) || 502, { ok: false, error: err?.message || String(err) }, origin);
+    }
+  }
+
+  if (pathname === '/api/visitor/danmaku/update' && req.method === 'POST') {
+    return await withJsonBody(req, res, origin, (payload) => updateVisitorDanmaku(payload || {}));
+  }
+
+  if (pathname === '/api/visitor/danmaku/delete' && req.method === 'POST') {
+    return await withJsonBody(req, res, origin, (payload) => deleteVisitorDanmaku(payload || {}));
   }
 
   /* 保存整张相册到 UOS：以 NDJSON 流式回传日志 */
@@ -519,6 +582,7 @@ function listen(port) {
     listeningPort = port;
     const url = `http://127.0.0.1:${port}/`;
     const st = envStatus();
+    const sb = adminStatus();
     const uosNote = !st.uas
       ? '缺 tools/uas.exe'
       : !st.config
@@ -528,6 +592,10 @@ function listen(port) {
     console.log('  圣诞树已点亮  ->  ' + url);
     console.log('  照片后台      ->  ' + url + 'admin.html');
     console.log('  发布到 UOS    ->  ' + uosNote);
+    console.log(
+      '  访客管理      ->  ' +
+        (sb.configured ? '已就绪 · 项目 ' + sb.project : '未配置（在 ' + sb.configPath + ' 里填 service_role key）')
+    );
     console.log('');
     console.log('  这个窗口不要关，关掉网站就打不开了。按 Ctrl+C 停止。');
     console.log('');

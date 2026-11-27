@@ -569,3 +569,51 @@ body.has-pub .list { padding-bottom: 44vh; }
   }
   .foot .bar__spacer { flex: 1; }
 }
+
+/* ---------- 访客内容管理（Supabase） ---------- */
+
+.dm__hint {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.visitor__tabs {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.visitor__tabs .btn.is-active {
+  color: var(--mint);
+  border-color: rgba(147, 240, 201, 0.45);
+  background: rgba(147, 240, 201, 0.08);
+}
+
+/* 照片行：缩略图 + 文案 + 操作。宽图小屏时缩略图自动收窄 */
+.visitor__row {
+  grid-template-columns: 74px 1fr 64px;
+}
+
+.visitor__thumb {
+  width: 74px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+@media (max-width: 640px) {
+  .visitor__row { grid-template-columns: 54px 1fr 30px; }
+  .visitor__thumb { width: 54px; height: 44px; }
+}

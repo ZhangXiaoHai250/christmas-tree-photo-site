@@ -64,6 +64,25 @@
     <div class="dm__list" id="dm-list"></div>
     <p class="empty dm__empty" id="dm-empty" hidden></p>
   </section>
+
+  <section class="dm" id="visitor-section" hidden>
+    <div class="dm__head">
+      <h2 class="dm__title">访客上传管理</h2>
+      <span class="bar__count" id="visitor-count"></span>
+      <div class="bar__spacer"></div>
+      <span class="chip" id="visitor-chip" title="Supabase 管理通道"><i></i><span id="visitor-chip-text">—</span></span>
+      <button class="btn" id="btn-visitor-reload" type="button">重新载入</button>
+    </div>
+    <p class="dm__hint" id="visitor-hint">
+      朋友上传的照片和发的弹幕存在 Supabase 云端（不在 UOS 相册里），这里可以直接改文案或删除，改动立即生效、无需保存。
+    </p>
+    <div class="visitor__tabs">
+      <button class="btn" id="tab-visitor-photos" type="button">访客照片</button>
+      <button class="btn" id="tab-visitor-dm" type="button">访客弹幕</button>
+    </div>
+    <div class="dm__list" id="visitor-list"></div>
+    <p class="empty dm__empty" id="visitor-empty" hidden></p>
+  </section>
 </main>
 
 <section class="pub" id="pub" hidden aria-live="polite">
